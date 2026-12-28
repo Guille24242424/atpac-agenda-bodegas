@@ -11,6 +11,8 @@ import fs from "node:fs";
 import path from "node:path";
 import pg from "pg";
 
+import ssoLib from './sso.cjs';
+const sso=ssoLib.createSso('agenda');
 const app=express();
 const pool=new pg.Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==="production"?{rejectUnauthorized:false}:false});
 const uploads=process.env.UPLOAD_DIR||"./uploads"; fs.mkdirSync(uploads,{recursive:true});
@@ -57,6 +59,16 @@ async function sendMail(id,event,previous=null){if(!mailer)return {sent:false,re
 async function validateSlot(c,{id=null,warehouseId,date,startHour}){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(date||"")))throw new Error("Fecha inválida");const start=Number(startHour),end=start+3;const wh=(await c.query("SELECT * FROM warehouses WHERE id=$1 AND active=true",[warehouseId])).rows[0];if(!wh||!Number.isInteger(start)||start<wh.open_hour||end>wh.close_hour)throw new Error("Horario fuera de jornada");await c.query("SELECT pg_advisory_xact_lock(hashtext($1))",[`${warehouseId}:${date}`]);const clash=await c.query("SELECT id FROM reservations WHERE ($1::int IS NULL OR id<>$1) AND warehouse_id=$2 AND reservation_date=$3 AND status NOT IN ('RECHAZADA','CANCELADA') AND $4<end_hour AND $5>start_hour",[id,warehouseId,date,start,end]);if(clash.rowCount)throw new Error("El horario ya no está disponible");return {start,end}}
 
 app.get("/api/health",(_,res)=>res.json({ok:true}));
+app.post("/api/auth/sso",async(req,res)=>{
+  res.set('Cache-Control','no-store');
+  try{
+    const identity=await sso.exchange(req.body?.code,req.body?.code_verifier);
+    const rows=(await pool.query("SELECT id,name,email,role FROM users WHERE email=$1 AND active=true",[identity.account.toLowerCase()])).rows;
+    if(rows.length!==1)return res.status(403).json({error:"Cuenta no vinculada o inactiva. Contacta al administrador del portal."});
+    const user=rows[0],token=jwt.sign({id:user.id},process.env.JWT_SECRET,{expiresIn:"8h"});
+    res.json({token,user});
+  }catch{return res.status(403).json({error:"Acceso único inválido o vencido. Vuelve al portal."});}
+});
 app.post("/api/auth/login",async(req,res)=>{const email=String(req.body.email||"").toLowerCase().trim();const user=(await pool.query("SELECT * FROM users WHERE email=$1 AND active=true",[email])).rows[0];if(!user||!await bcrypt.compare(req.body.password||"",user.password_hash))return res.status(401).json({error:"Correo o contraseña incorrectos"});const token=jwt.sign({id:user.id},process.env.JWT_SECRET,{expiresIn:"8h"});res.json({token,user:{id:user.id,name:user.name,email:user.email,role:user.role}})});
 
 app.get("/api/users",auth(["ADMIN"]),async(_,res)=>res.json((await pool.query("SELECT id,name,email,role,active,created_at FROM users ORDER BY name")).rows));

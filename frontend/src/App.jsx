@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import {isSsoFlow,runSso} from "./sso.js";
 const API = import.meta.env.VITE_API_URL || "http://localhost:3001/api";
 async function api(path, options = {}) {
   const token = localStorage.getItem("token");
@@ -30,9 +31,19 @@ async function downloadExport(format) {
   URL.revokeObjectURL(url);
 }
 export default function App() {
+  const [ssoLoading,setSsoLoading]=useState(()=>isSsoFlow()),[ssoError,setSsoError]=useState("");
+  useEffect(()=>{
+    if(!isSsoFlow())return;
+    runSso("agenda",API+"/auth/sso").then(data=>{
+      if(!data)return;
+      localStorage.setItem("user",JSON.stringify(data.user));localStorage.setItem("token",data.token);setUser(data.user);setSsoLoading(false);
+    }).catch(e=>{setUser(null);setSsoError(e.message||"No se pudo iniciar sesión.");setSsoLoading(false)});
+  },[]);
   const [user, setUser] = useState(
-    JSON.parse(localStorage.getItem("user") || "null"),
+    ()=>isSsoFlow()?null:JSON.parse(localStorage.getItem("user") || "null"),
   );
+  if(ssoLoading)return <main className="login"><section><h1>Conectando con Portal AT-PAC...</h1></section></main>;
+  if(ssoError)return <main className="login"><section><h1>No se pudo abrir Agenda</h1><p>{ssoError}</p><a href="https://atpac-portal-s6r4.onrender.com/">Volver al portal</a><button onClick={()=>setSsoError("")}>Usar acceso local</button></section></main>;
   if (!user)
     return (
       <Login
