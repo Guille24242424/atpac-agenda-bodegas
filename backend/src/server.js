@@ -106,7 +106,7 @@ async function saveDocument(c,r,user,file,description){
   return (await c.query("INSERT INTO reservation_documents(reservation_id,author_id,file_name,mime,size_bytes,content,sha256,description) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,file_name,mime,size_bytes,description,created_at",[r.id,user.id,f.name,f.mime,f.size,f.bytes,f.sha,description])).rows[0];
 }
 app.get("/api/me",auth(),(req,res)=>res.json(req.user));
-app.get("/api/health",(_,res)=>res.json({ok:true}));
+app.get("/api/health",async(_,res)=>{await pool.query("SELECT 1");res.json({ok:true,version:"2.0.0"});});
 app.post("/api/auth/sso",async(req,res)=>{
   res.set('Cache-Control','no-store');
   try{

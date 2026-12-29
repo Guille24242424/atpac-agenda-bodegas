@@ -23,13 +23,14 @@ export function slotsFor(wh,rows,date,now=chileNow()) {
   return slots;
 }
 export const canTransition = (from,to) => !isTerminal(from)&&(["RECHAZADA","CANCELADA","REAGENDADA"].includes(to)||(to==="ACEPTADA"&&["PENDIENTE","REAGENDADA"].includes(from))||(to==="CERRADA"&&["ACEPTADA","REAGENDADA"].includes(from)));
+const invalid=message=>Object.assign(new Error(message),{status:400});
 export function requiredText(value,label,max=500) {
-  if(typeof value!=="string" || !value.trim() || value.trim().length>max) throw new Error(`${label}: campo obligatorio (máximo ${max} caracteres)`);
+  if(typeof value!=="string" || !value.trim() || value.trim().length>max) throw invalid(`${label}: campo obligatorio (máximo ${max} caracteres)`);
   return value.trim();
 }
 export function optionalText(value,label,max=500) {
   if(value===undefined||value===null||value==="")return "";
-  if(typeof value!=="string"||value.trim().length>max)throw new Error(`${label}: máximo ${max} caracteres`);
+  if(typeof value!=="string"||value.trim().length>max)throw invalid(`${label}: máximo ${max} caracteres`);
   return value.trim();
 }
 export function validId(value) {
@@ -37,19 +38,19 @@ export function validId(value) {
 }
 export function inspectionInput(body) {
   const condition=body.condition;
-  if(!CONDITIONS.includes(condition))throw new Error("Condición inválida");
+  if(!CONDITIONS.includes(condition))throw invalid("Condición inválida");
   const quantity=Number(body.quantity);
-  if(!Number.isInteger(quantity)||quantity<1||quantity>10000000)throw new Error("Cantidad: debe ser un entero positivo");
+  if(!Number.isInteger(quantity)||quantity<1||quantity>10000000)throw invalid("Cantidad: debe ser un entero positivo");
   return {code:requiredText(body.code,"Código",100),description:requiredText(body.description,"Descripción",500),quantity,condition,note:optionalText(body.note,"Observación",2500)};
 }
 const FILE_TYPES={pdf:"application/pdf",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",csv:"text/csv",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",txt:"text/plain",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic"};
 export function fileInput(file){
-  if(!file || !file.buffer?.length)throw new Error("Adjunta un archivo válido");
+  if(!file || !file.buffer?.length)throw invalid("Adjunta un archivo válido");
   const name=file.originalname.split(/[\\/]/).pop().replace(/[\x00-\x1f\x7f]/g,"").slice(0,220);
   const ext=name.split(".").pop().toLowerCase(),mime=FILE_TYPES[ext];
-  if(!mime)throw new Error("Formato no permitido. Usa PDF, Office, CSV, TXT o imágenes JPG, PNG, WebP o HEIC.");
+  if(!mime)throw invalid("Formato no permitido. Usa PDF, Office, CSV, TXT o imágenes JPG, PNG, WebP o HEIC.");
   const b=file.buffer;
-  if(ext==="pdf"&&b.subarray(0,5).toString()!=="%PDF-" || ["jpg","jpeg"].includes(ext)&&!(b[0]===255&&b[1]===216&&b[2]===255) || ext==="png"&&!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) || ext==="webp"&&!(b.subarray(0,4).toString()==="RIFF"&&b.subarray(8,12).toString()==="WEBP") || ["xlsx","docx"].includes(ext)&&b.subarray(0,2).toString()!=="PK")throw new Error("El contenido no coincide con la extensión del archivo");
+  if(ext==="pdf"&&b.subarray(0,5).toString()!=="%PDF-" || ["jpg","jpeg"].includes(ext)&&!(b[0]===255&&b[1]===216&&b[2]===255) || ext==="png"&&!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) || ext==="webp"&&!(b.subarray(0,4).toString()==="RIFF"&&b.subarray(8,12).toString()==="WEBP") || ["xlsx","docx"].includes(ext)&&b.subarray(0,2).toString()!=="PK")throw invalid("El contenido no coincide con la extensión del archivo");
   return {name,mime,size:b.length,bytes:b,sha:crypto.createHash("sha256").update(b).digest("hex")};
 }
 export async function validateSlot(c,{id=null,warehouseId,date,startHour}) {
