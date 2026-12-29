@@ -2,18 +2,22 @@
   "name": "atpac-agenda-api",
   "version": "1.0.0",
   "type": "module",
-  "scripts": {"dev":"node --watch src/server.js","start":"node src/server.js"},
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test test/agenda.test.js",
+    "test:integration": "node test/integration.js"
+  },
   "dependencies": {
-    "bcryptjs":"^3.0.2",
-    "cors":"^2.8.5",
-    "dotenv":"^17.2.2",
-    "express":"^5.1.0",
-    "jsonwebtoken":"^9.0.2",
-    "multer":"^2.0.2",
-    "pg":"^8.16.3",
-    "nodemailer":"^7.0.6",
-    "exceljs":"^4.4.0",
-    "pdfkit":"^0.17.2"
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "pg": "^8.16.3",
+    "nodemailer": "^7.0.6",
+    "exceljs": "^4.4.0",
+    "pdfkit": "^0.17.2"
   }
 }
-
